@@ -1,0 +1,29 @@
+name: 新增 / 改进修复
+description: 提出新的方法签名修复需求，或对框架能力、配置语义的改进建议
+labels: ['s:enhancement']
+body:
+  - type: textarea
+    id: describe
+    attributes:
+      label: 背景
+      description: 你遇到了什么？哪个老插件 / 哪类调用，在哪个 CNKD-NEXT 版本上出现了方法签名不同步？
+    validations:
+      required: true
+  - type: textarea
+    id: detail
+    attributes:
+      label: 期望的修复条目
+      description: |
+        尽量给出可直接放进 `hps-to-cnkd.json` 的字段（能填多少填多少）：
+        - targetClass / oldMethod / oldParamTypes / returnType
+        - newMethod / newParamTypes / defaultArgs
+        不确定可留空，描述清楚现象即可。
+    validations:
+      required: false
+  - type: textarea
+    id: verify
+    attributes:
+      label: 如何验证
+      description: 改完后如何确认生效？期望的控制台日志、恢复的功能等。
+    validations:
+      required: false

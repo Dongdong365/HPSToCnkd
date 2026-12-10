@@ -1,0 +1,33 @@
+plugins {
+    id 'java'
+}
+
+group = 'hpstocnkd'
+version = '1.0.0'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_11
+    targetCompatibility = JavaVersion.VERSION_11
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'net.bytebuddy:byte-buddy:1.14.14'
+    implementation 'net.bytebuddy:byte-buddy-agent:1.14.14'
+    implementation 'com.google.code.gson:gson:2.10.1'
+}
+
+jar {
+    manifest {
+        attributes 'Premain-Class': 'hpstocnkd.AgentMain',
+                   'Can-Redefine-Classes': 'true',
+                   'Can-Retransform-Classes': 'true',
+                   'Can-Transform-Classes': 'true'
+    }
+    from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    archiveBaseName = 'HPSToCnkd'
+}
