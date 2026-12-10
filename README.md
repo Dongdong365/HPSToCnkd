@@ -51,7 +51,7 @@ java -javaagent:./HPSToCnkd-1.0.0.jar -jar server.jar
 [HPSToCnkd] Agent 安装完成，就绪。
 ```
 
-完事了。现在老插件（比如 `amazinglobby`）的进服欢迎词等功能就恢复了。
+完事了。现在老插件的就恢复了。
 
 ### 做错了？对号入座
 
