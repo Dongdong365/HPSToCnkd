@@ -28,8 +28,6 @@ jobs:
       - name: 组装发布资产
         run: |
           cp build/libs/HPSToCnkd-1.0.0.jar HPSToCnkd-1.0.0.jar
-          cp hps-to-cnkd.json hps-to-cnkd.json
-
 
       - name: 上传 Release 资产
         uses: softprops/action-gh-release@v2
