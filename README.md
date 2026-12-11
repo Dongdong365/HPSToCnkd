@@ -41,24 +41,30 @@ java -javaagent:./HPSToCnkd-1.0.0.jar -jar server.jar
 
 ### 重启，看控制台
 
-重新启动服务端。控制台里看到这 5 行就是**成功了**：
+重新启动服务端。控制台里看到这些行就是**成功了**（条目数 N 随 `hps-to-cnkd.json` 变化）：
 
 ```
-[HPSToCnkd] Agent 启动，已注册修复条目：2
-[HPSToCnkd] 已从 hps-to-cnkd.json 加载 2 条修复
-[HPSToCnkd] 正在修补 ...
-[HPSToCnkd] 正在修补 ...
+[HPSToCnkd] 已从 hps-to-cnkd.json 加载 3 条修复
+[HPSToCnkd] Agent 启动，已注册修复条目：3
+[HPSToCnkd] 正在修补 net.rwhps.server.net.core.server.AbstractNetConnectServer#sendSystemMessage[class java.lang.String] (default) -> ...
+[HPSToCnkd] 补丁已生效: net.rwhps.server.net.core.server.AbstractNetConnectServer
+[HPSToCnkd] 正在修补 net.rwhps.server.plugin.internal.headless.inject.net.GameVersionServer#sendSystemMessage[class java.lang.String] -> ...
+[HPSToCnkd] 补丁已生效: net.rwhps.server.plugin.internal.headless.inject.net.GameVersionServer
+...
 [HPSToCnkd] Agent 安装完成，就绪。
 ```
 
-完事了。现在老插件的就恢复了。
+**判定成功的标志是每一段"正在修补"后紧跟一行"补丁已生效"。** 如果只看到"正在修补"却**没有**"补丁已生效"，或出现 `[HPSToCnkd] 补丁失败` / `[HPSToCnkd] 转发失败`，说明该条目没生效，老插件照样会 `NoSuchMethodError`——往下看排错表。
+
+完事了。现在老插件的进服欢迎词等功能恢复了。
 
 ### 做错了？对号入座
 
 | 现象 | 怎么办 |
 | --- | --- |
-| 控制台完全没有 `[HPSToCnkd]` 开头的行 | jar 路径写错了，或 `java` 后没加参数；确认 json 和 jar 在同一目录 |
-| 有 `正在修补` 但老插件还是没反应 | 服务端日志等级调成 `INFO`（或更低）再看；老插件可能吞了别的异常，提 [Bug 反馈](.github/ISSUE_TEMPLATE/bug-report.yaml) 附上日志 |
+| 控制台完全没有 `[HPSToCnkd]` 开头的行 | jar 路径写错了，或 `java` 后没加参数；确认 json 和 jar 在同一目录；**注意 `-javaagent` 必须加在 server.jar 实际所在的那次 `java` 启动命令上**（有些服主用的是批处理/Docker 包装器，改的不是真正起进程那一行） |
+| 有 `正在修补` 但没有紧随的 `补丁已生效`，或出现 `[HPSToCnkd] 补丁失败` | 条目与当前 CNKD-NEXT 版本不匹配（类名/方法名/参数类型写错），按"补丁失败"后面的异常信息修正 `hps-to-cnkd.json`；旧版 jar 会静默失败，务必用含 `LoggingListener` 的新版 jar |
+| 服务端日志等级调成 `INFO` 仍没反应 | 老插件吞了别的异常，提 [Bug 反馈](.github/ISSUE_TEMPLATE/bug-report.yaml) 附上日志 |
 | 提示找不到类 / 报错 | 你用的 CNKD-NEXT 版本和修复条目不匹配，去 [功能建议](.github/ISSUE_TEMPLATE/feature-request.yaml) 报版本，或参考 [CONTRIBUTING.md](CONTRIBUTING.md) 自己加条目 |
 
 详细原理、配置格式、贡献方法见下文各章节。
@@ -130,10 +136,14 @@ java -javaagent:./HPSToCnkd-1.0.0.jar -jar server.jar
 启动后，服务器控制台应当能看到类似：
 
 ```
-[HPSToCnkd] Agent 启动，已注册修复条目：2
-[HPSToCnkd] 已从 hps-to-cnkd.json 加载 2 条修复
-[HPSToCnkd] 正在修补 net.rwhps.server.plugin.internal.headless.inject.net.GameVersionServer#sendSystemMessage -> sendSystemMessage
-[HPSToCnkd] 正在修补 net.rwhps.server.game.player.PlayerHess#sendSystemMessage -> sendSystemMessage
+[HPSToCnkd] 已从 hps-to-cnkd.json 加载 3 条修复
+[HPSToCnkd] Agent 启动，已注册修复条目：3
+[HPSToCnkd] 正在修补 net.rwhps.server.net.core.server.AbstractNetConnectServer#sendSystemMessage[class java.lang.String] (default) -> sendSystemMessage[class java.lang.String, class net.rwhps.server.util.game.SystemMessageTextMode]
+[HPSToCnkd] 补丁已生效: net.rwhps.server.net.core.server.AbstractNetConnectServer
+[HPSToCnkd] 正在修补 net.rwhps.server.game.player.PlayerHess#sendSystemMessage[class java.lang.String] -> sendSystemMessage[class java.lang.String, class net.rwhps.server.util.game.SystemMessageTextMode]
+[HPSToCnkd] 补丁已生效: net.rwhps.server.game.player.PlayerHess
+[HPSToCnkd] 正在修补 net.rwhps.server.plugin.internal.headless.inject.net.GameVersionServer#sendSystemMessage[class java.lang.String] -> sendSystemMessage[class java.lang.String, class net.rwhps.server.util.game.SystemMessageTextMode]
+[HPSToCnkd] 补丁已生效: net.rwhps.server.plugin.internal.headless.inject.net.GameVersionServer
 [HPSToCnkd] Agent 安装完成，就绪。
 ```
 
@@ -165,11 +175,11 @@ java -javaagent:./HPSToCnkd-1.0.0.jar -jar server.jar
 3. `oldParamTypes` — 旧方法的参数类型名数组
 4. `returnType` — 旧方法的返回类型名（`"void"`、`"int"`、`"boolean"` 等，或全限定类名）
 5. `newMethod` — 新端等价方法的名称（同一类上）
-6. `newParamTypes` — 新方法的参数类型名数组（比旧方法多的参数会用默认参数补齐）
-7. `defaultArgs` — 新方法多出参数的默认值规范：
+6. `newParamTypes` — 新方法的参数类型名数组（新签名 = 旧签名 **+ 尾部追加参数**；中间插参的情况通用转发无法表达，需改 Java 框架）
+7. `defaultArgs` — 针对**追加出来的**那部分参数逐个给默认值规范（个数 = `newParamTypes` 比 `oldParamTypes` 多的数量）：
    - `"类全限定名#字段名"`：取该类的静态字段值（如 `SystemMessageTextMode#DEFAULT`）
-   - `null`：使用 Java 默认值（对象为 null，primitive 为 0/false）
-   - 其他字符串：直接作为字面量
+   - `null`：传 `null`（仅引用类型参数可用；基本类型参数请用 `类#字段`）
+   - 其他字符串：原样作为 `String` 字面量（仅追加参数是 String/Object 时可用）
 8. `note`（可选）— 修复说明，方便社区理解
 
 ## 注意

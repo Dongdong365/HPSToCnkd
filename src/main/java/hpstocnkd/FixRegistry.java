@@ -83,7 +83,18 @@ public class FixRegistry {
 
     private static void loadDefaults() {
         FIXES.add(new CompatEntry(
-            "net.rwhps.server.plugin.internal.headless.inject.net.GameVersionServer",
+            "net.rwhps.server.game.player.PlayerHess",
+            "sendSystemMessage",
+            new String[]{"java.lang.String"},
+            "void",
+            "sendSystemMessage",
+            new String[]{"java.lang.String", "net.rwhps.server.util.game.SystemMessageTextMode"},
+            new String[]{"net.rwhps.server.util.game.SystemMessageTextMode#DEFAULT"}
+        ));
+        // 接口条目：AgentMain 会识别并跳过（接口的旧方法调用按 JVMS 5.4.3.5
+        // 自动解析到唯一实现类上的同签名方法），保留此行仅为文档化说明。
+        FIXES.add(new CompatEntry(
+            "net.rwhps.server.net.core.server.AbstractNetConnectServer",
             "sendSystemMessage",
             new String[]{"java.lang.String"},
             "void",
@@ -92,7 +103,7 @@ public class FixRegistry {
             new String[]{"net.rwhps.server.util.game.SystemMessageTextMode#DEFAULT"}
         ));
         FIXES.add(new CompatEntry(
-            "net.rwhps.server.game.player.PlayerHess",
+            "net.rwhps.server.plugin.internal.headless.inject.net.GameVersionServer",
             "sendSystemMessage",
             new String[]{"java.lang.String"},
             "void",

@@ -3,16 +3,6 @@
   "description": "HPSToCnkd 兼容修复配置文件。CNKD-NEXT 服务端每次版本更新后，社区可在此处追加新修复条目，无需修改 Java 源码。",
   "fixes": [
     {
-      "targetClass": "net.rwhps.server.plugin.internal.headless.inject.net.GameVersionServer",
-      "oldMethod": "sendSystemMessage",
-      "oldParamTypes": ["java.lang.String"],
-      "returnType": "void",
-      "newMethod": "sendSystemMessage",
-      "newParamTypes": ["java.lang.String", "net.rwhps.server.util.game.SystemMessageTextMode"],
-      "defaultArgs": ["net.rwhps.server.util.game.SystemMessageTextMode#DEFAULT"],
-      "note": "amazinglobby 等 V1 插件调用单参数发消息，CNKD-NEXT 仅保留双参数版本"
-    },
-    {
       "targetClass": "net.rwhps.server.game.player.PlayerHess",
       "oldMethod": "sendSystemMessage",
       "oldParamTypes": ["java.lang.String"],
@@ -20,7 +10,7 @@
       "newMethod": "sendSystemMessage",
       "newParamTypes": ["java.lang.String", "net.rwhps.server.util.game.SystemMessageTextMode"],
       "defaultArgs": ["net.rwhps.server.util.game.SystemMessageTextMode#DEFAULT"],
-      "note": "PlayerHess 薄封装在 CNKD-NEXT 中也只有双参数版本"
+      "note": "PlayerHess 薄封装在 CNKD-NEXT 中也只有双参数版本，老插件调用单参数会 NoSuchMethodError"
     },
     {
       "targetClass": "net.rwhps.server.net.core.server.AbstractNetConnectServer",
@@ -30,17 +20,17 @@
       "newMethod": "sendSystemMessage",
       "newParamTypes": ["java.lang.String", "net.rwhps.server.util.game.SystemMessageTextMode"],
       "defaultArgs": ["net.rwhps.server.util.game.SystemMessageTextMode#DEFAULT"],
-      "note": "amazinglobby 等 V1 插件直接通过 AbstractNetConnectServer 接口调用单参数发消息，CNKD-NEXT 接口仅保留双参数版本且未加 @JvmOverloads"
+      "note": "amazinglobby 等 V1 插件直接通过 player.getCon().sendSystemMessage(String) 调用接口单参数版本，CNKD-NEXT 接口仅保留双参数且未加 @JvmOverloads"
     },
     {
-      "targetClass": "net.rwhps.server.game.manage.CallManage",
+      "targetClass": "net.rwhps.server.plugin.internal.headless.inject.net.GameVersionServer",
       "oldMethod": "sendSystemMessage",
       "oldParamTypes": ["java.lang.String"],
       "returnType": "void",
       "newMethod": "sendSystemMessage",
       "newParamTypes": ["java.lang.String", "net.rwhps.server.util.game.SystemMessageTextMode"],
       "defaultArgs": ["net.rwhps.server.util.game.SystemMessageTextMode#DEFAULT"],
-      "note": "amazinglobby 等 V1 插件通过 room.getCall().sendSystemMessage(String) 广播消息，CNKD-NEXT 中 CallManage 单参数版本需兼容补齐"
+      "note": "GameVersionServer 在 CNKD-NEXT 中仅保留双参数版本，老插件通过该类发系统消息会 NoSuchMethodError"
     }
   ]
 }

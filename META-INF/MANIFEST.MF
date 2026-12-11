@@ -1,1 +1,5 @@
+Manifest-Version: 1.0
 Premain-Class: hpstocnkd.AgentMain
+Can-Redefine-Classes: true
+Can-Retransform-Classes: true
+Can-Transform-Classes: true
