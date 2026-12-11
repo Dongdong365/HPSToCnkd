@@ -148,6 +148,8 @@ java -javaagent:./HPSToCnkd-1.0.0.jar -jar server.jar
 
 本项目是一套**通用修复框架**。如果 CNKD-NEXT 后续版本出现新的方法签名不一致问题，社区开发者仅需编辑 `hps-to-cnkd.json` 追加条目，更新服务端的 Jar 包与配置文件，重启服务器即可生效。**无需修改 Java 源码，也不用重新编译整个项目。**
 
+> **已确认 API 差异的对照表（两端签名 + 默认参数选型依据）见 [docs/API-REFERENCE.md](docs/API-REFERENCE.md)；全量差异的排查方法见 [docs/API-DIFF-PLANS.md](docs/API-DIFF-PLANS.md)。**
+
 我们希望以**通用补丁**的形式存在：腐竹只需要部署这一个补丁，就能完成适配，同时保持启动命令简洁干净。
 
 如果你有新的修改，欢迎提交 PR，把你的改动分享出来。**请使用PR功能，而不是巨多的Fork！**
@@ -176,7 +178,7 @@ java -javaagent:./HPSToCnkd-1.0.0.jar -jar server.jar
 5. `newMethod` — 新端等价方法的名称（同一类上）
 6. `newParamTypes` — 新方法的参数类型名数组（新签名 = 旧签名 **+ 尾部追加参数**；中间插参的情况通用转发无法表达，需改 Java 框架）
 7. `defaultArgs` — 针对**追加出来的**那部分参数逐个给默认值规范（个数 = `newParamTypes` 比 `oldParamTypes` 多的数量）：
-   - `"类全限定名#字段名"`：取该类的静态字段值（如 `SystemMessageTextMode#DEFAULT`）
+   - `"类全限定名#字段名"`：取该类的静态字段值（现有条目实际使用 `SystemMessageTextMode#CONFIG_NOTICE`，保留换行排版，原因见 [docs/API-REFERENCE.md](docs/API-REFERENCE.md)）
    - `null`：传 `null`（仅引用类型参数可用；基本类型参数请用 `类#字段`）
    - 其他字符串：原样作为 `String` 字面量（仅追加参数是 String/Object 时可用）
 8. `note`（可选）— 修复说明，方便社区理解
@@ -186,7 +188,7 @@ java -javaagent:./HPSToCnkd-1.0.0.jar -jar server.jar
 - 本 Agent 需要修改服务器启动方式（加入 `-javaagent` 参数）。如果服主不允许改启动脚本，本方案不可用。
 - 本 Agent 仅在类加载时动态补充缺失方法，不修改服务端任何类文件，不影响服务端本身的稳定性。
 - 配置文件 `hps-to-cnkd.json` 需与 jar 放在同一目录，Agent 启动时从当前工作目录加载。
-- 若配置文件缺失或解析失败，Agent 会回退到内置默认列表。
+- 若配置文件缺失或解析失败，Agent 启动即失败（fail fast）：统一以 `hps-to-cnkd.json` 为唯一来源，请检查配置后重启。
 
 ## 贡献
 

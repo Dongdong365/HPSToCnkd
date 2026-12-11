@@ -14,12 +14,13 @@ import java.util.List;
 /**
  * 兼容修复注册表。
  *
- * 修复条目优先从外部配置文件 {@code hps-to-cnkd.json} 加载，社区可直接编辑
+ * 修复条目从外部配置文件 {@code hps-to-cnkd.json} 加载，社区可直接编辑
  * 该文件追加新修复，无需修改 Java 源码、无需重新编译整个项目。
  *
  * 配置文件格式参考 {@code hps-to-cnkd.json}。
  *
- * 若外部配置文件缺失或解析失败，回退到内置默认列表（作为兜底）。
+ * 配置文件缺失或解析失败时启动即失败（fail fast）：
+ * 统一只认 JSON，不保留内置兜底条目，避免兜底行为与线上配置悄悄分叉。
  */
 public class FixRegistry {
     public static final List<CompatEntry> FIXES = new ArrayList<>();
@@ -29,13 +30,13 @@ public class FixRegistry {
 
     static {
         List<CompatEntry> loaded = loadFromConfigFile();
-        if (loaded != null && !loaded.isEmpty()) {
-            FIXES.addAll(loaded);
-            System.out.println("[HPSToCnkd] 已从 " + CONFIG_FILE + " 加载 " + loaded.size() + " 条修复");
-        } else {
-            loadDefaults();
-            System.out.println("[HPSToCnkd] 未找到配置文件或内容为空，使用内置默认修复：" + FIXES.size() + " 条");
+        if (loaded == null || loaded.isEmpty()) {
+            throw new IllegalStateException(
+                "[HPSToCnkd] 未找到配置文件 " + CONFIG_FILE + " 或其内容为空，"
+                + "无法确定修复条目。请将 hps-to-cnkd.json 放到服务端启动目录后重启。");
         }
+        FIXES.addAll(loaded);
+        System.out.println("[HPSToCnkd] 已从 " + CONFIG_FILE + " 加载 " + loaded.size() + " 条修复");
     }
 
     private static List<CompatEntry> loadFromConfigFile() {
@@ -79,37 +80,5 @@ public class FixRegistry {
             System.err.println("[HPSToCnkd] 加载配置文件 " + CONFIG_FILE + " 失败：" + e.getMessage());
             return null;
         }
-    }
-
-    private static void loadDefaults() {
-        FIXES.add(new CompatEntry(
-            "net.rwhps.server.game.player.PlayerHess",
-            "sendSystemMessage",
-            new String[]{"java.lang.String"},
-            "void",
-            "sendSystemMessage",
-            new String[]{"java.lang.String", "net.rwhps.server.util.game.SystemMessageTextMode"},
-            new String[]{"net.rwhps.server.util.game.SystemMessageTextMode#DEFAULT"}
-        ));
-        // 接口条目：AgentMain 会识别并跳过（接口的旧方法调用按 JVMS 5.4.3.5
-        // 自动解析到唯一实现类上的同签名方法），保留此行仅为文档化说明。
-        FIXES.add(new CompatEntry(
-            "net.rwhps.server.net.core.server.AbstractNetConnectServer",
-            "sendSystemMessage",
-            new String[]{"java.lang.String"},
-            "void",
-            "sendSystemMessage",
-            new String[]{"java.lang.String", "net.rwhps.server.util.game.SystemMessageTextMode"},
-            new String[]{"net.rwhps.server.util.game.SystemMessageTextMode#DEFAULT"}
-        ));
-        FIXES.add(new CompatEntry(
-            "net.rwhps.server.plugin.internal.headless.inject.net.GameVersionServer",
-            "sendSystemMessage",
-            new String[]{"java.lang.String"},
-            "void",
-            "sendSystemMessage",
-            new String[]{"java.lang.String", "net.rwhps.server.util.game.SystemMessageTextMode"},
-            new String[]{"net.rwhps.server.util.game.SystemMessageTextMode#DEFAULT"}
-        ));
     }
 }

@@ -1,5 +1,7 @@
 # RW-HPS ↔ CNKD-NEXT API 全量差异比对方案（交接文档）
 
+> **已落地条目与两端签名对照见 [API-REFERENCE.md](API-REFERENCE.md)。** 本文件只管"怎么系统性地找出新差异"；找出来的候选条目落地后，到 API-REFERENCE.md 登记。
+
 > 目的：不靠逐个 `NoSuchMethodError` 排查，而是**系统性地找出两端几乎所有对老插件可见的 API 不同步点**，生成可供 [`hps-to-cnkd.json`](../hps-to-cnkd.json) 使用的候选条目。
 > 本目录是给"执行 AI"的交接说明，方案 A/B/C/D 可单用或组合。先读文末「共通规则」，那几节是所有方案都硬性的。
 

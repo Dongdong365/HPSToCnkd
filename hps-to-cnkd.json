@@ -9,8 +9,8 @@
       "returnType": "void",
       "newMethod": "sendSystemMessage",
       "newParamTypes": ["java.lang.String", "net.rwhps.server.util.game.SystemMessageTextMode"],
-      "defaultArgs": ["net.rwhps.server.util.game.SystemMessageTextMode#DEFAULT"],
-      "note": "PlayerHess 薄封装在 CNKD-NEXT 中也只有双参数版本，老插件调用单参数会 NoSuchMethodError"
+      "defaultArgs": ["net.rwhps.server.util.game.SystemMessageTextMode#CONFIG_NOTICE"],
+      "note": "PlayerHess 薄封装在 CNKD-NEXT 中也只有双参数版本，老插件调用单参数会 NoSuchMethodError。默认模式填 CONFIG_NOTICE（保留换行排版），因为老插件（如 amazinglobby）多行文案依赖换行显示，DEFAULT 模式会把换行符折叠成空格"
     },
     {
       "targetClass": "net.rwhps.server.net.core.server.AbstractNetConnectServer",
@@ -19,8 +19,8 @@
       "returnType": "void",
       "newMethod": "sendSystemMessage",
       "newParamTypes": ["java.lang.String", "net.rwhps.server.util.game.SystemMessageTextMode"],
-      "defaultArgs": ["net.rwhps.server.util.game.SystemMessageTextMode#DEFAULT"],
-      "note": "amazinglobby 等 V1 插件直接通过 player.getCon().sendSystemMessage(String) 调用接口单参数版本，CNKD-NEXT 接口仅保留双参数且未加 @JvmOverloads"
+      "defaultArgs": ["net.rwhps.server.util.game.SystemMessageTextMode#CONFIG_NOTICE"],
+      "note": "amazinglobby 等 V1 插件直接通过 player.getCon().sendSystemMessage(String) 调用接口单参数版本，CNKD-NEXT 接口仅保留双参数且未加 @JvmOverloads。默认模式填 CONFIG_NOTICE（保留换行排版）"
     },
     {
       "targetClass": "net.rwhps.server.plugin.internal.headless.inject.net.GameVersionServer",
@@ -29,8 +29,8 @@
       "returnType": "void",
       "newMethod": "sendSystemMessage",
       "newParamTypes": ["java.lang.String", "net.rwhps.server.util.game.SystemMessageTextMode"],
-      "defaultArgs": ["net.rwhps.server.util.game.SystemMessageTextMode#DEFAULT"],
-      "note": "GameVersionServer 在 CNKD-NEXT 中仅保留双参数版本，老插件通过该类发系统消息会 NoSuchMethodError"
+      "defaultArgs": ["net.rwhps.server.util.game.SystemMessageTextMode#CONFIG_NOTICE"],
+      "note": "GameVersionServer 在 CNKD-NEXT 中仅保留双参数版本，老插件通过该类发系统消息会 NoSuchMethodError。默认模式填 CONFIG_NOTICE（保留换行排版）"
     }
   ]
 }

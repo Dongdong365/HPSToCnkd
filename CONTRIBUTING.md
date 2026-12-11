@@ -8,7 +8,8 @@ HPSToCnkd 是一个**通用的方法签名兼容前置补丁（Java Agent）**�
 
 | 我想…… | 要做的 | 是否改 Java |
 | --- | --- | --- |
-| 修一个新出现的方法签名不同步 | 编辑 `hps-to-cnkd.json` 追加条目 | 否 |
+| 查已确认的 API 差异（两端签名对照） | 看 [docs/API-REFERENCE.md](docs/API-REFERENCE.md) | 否 |
+| 修一个新出现的方法签名不同步 | 编辑 `hps-to-cnkd.json` 追加条目，并在 [docs/API-REFERENCE.md](docs/API-REFERENCE.md) 登记 | 否 |
 | 我是 AI / 自动化代理，替用户加条目 | 先读下文"三、AI 贡献指南"，逐条过完检查清单再动手 | 否 |
 | 修配置解析 / 拦截器逻辑本身的 bug | 改 `src/main/java/hpstocnkd/` 下对应类并重新打包 | 是 |
 | 给框架加新能力（新的转发语义等） | 改 Java 并附说明 | 是 |
@@ -68,7 +69,7 @@ HPSToCnkd 是一个**通用的方法签名兼容前置补丁（Java Agent）**�
 - 看到日志 `[HPSToCnkd] 已从 hps-to-cnkd.json 加载 N 条修复`，且 `N` 包含你新增的条目；老插件功能恢复即可。
 - 新版 jar 会在每个目标类加载时打印 `[HPSToCnkd] 补丁已生效: <类名>`；若出现 `[HPSToCnkd] 补丁失败` / `转发失败`，说明该条目与当前 CNKD-NEXT 版本不匹配，按异常信息修正条目。
 
-> Agent 启动时从**当前工作目录**加载 `hps-to-cnkd.json`，需与 jar 同目录；配置文件缺失或解析失败会回退到内置默认列表。
+> Agent 启动时从**当前工作目录**加载 `hps-to-cnkd.json`，需与 jar 同目录；配置文件缺失或解析失败将直接启动失败（fail fast），请检查配置后重启。
 
 ### 4. 提 PR
 
@@ -86,7 +87,7 @@ HPSToCnkd 是一个**通用的方法签名兼容前置补丁（Java Agent）**�
 
 `FixRegistry.loadFromConfigFile` 用 Gson 解析，**每条 entry 只读取**：`targetClass`、`oldMethod`、`oldParamTypes`、`returnType`、`newMethod`、`newParamTypes`、`defaultArgs`。顶层的 `version` / `description` 和各字段 `note` 只是文档，不参与逻辑。**不要**引入 `platform`、`kd` 之类的自造字段——解析器静默忽略它们，但会误导后来者以为有语义。
 
-缺失必填字段（如漏写 `newParamTypes`）会在启动时抛异常并使整个配置回退到内置默认列表（见"补丁失败"日志），等于你的条目全部丢失。
+缺失必填字段（如漏写 `newParamTypes`）会让配置解析抛异常，Agent 启动即失败（fail fast，控制台可见异常），请修正 JSON 后重启。
 
 ### 2.2 类型名规则（`CompatEntry.resolveType` 的实际行为）
 
@@ -169,7 +170,7 @@ newMethod(a1..aN, d1..dk)      // k = len(newParamTypes) - len(oldParamTypes)
 框架核心：
 
 - [`AgentMain.java`](src/main/java/hpstocnkd/AgentMain.java) — Agent 入口，按 `FixRegistry.FIXES` 安装字节码补丁。
-- [`FixRegistry.java`](src/main/java/hpstocnkd/FixRegistry.java) — 从 `hps-to-cnkd.json` 加载条目；缺失时回退内置默认。
+- [`FixRegistry.java`](src/main/java/hpstocnkd/FixRegistry.java) — 从 `hps-to-cnkd.json` 加载条目；缺失/解析失败时启动失败（fail fast）。
 - [`CompatEntry.java`](src/main/java/hpstocnkd/CompatEntry.java) — 单条修复记录（类型懒加载）。
 - [`GenericForwardingInterceptor.java`](src/main/java/hpstocnkd/GenericForwardingInterceptor.java) — 所有条目复用的通用转发拦截器。
 
@@ -178,8 +179,6 @@ newMethod(a1..aN, d1..dk)      // k = len(newParamTypes) - len(oldParamTypes)
 - 优先用配置表达，能不改 Java 就不改 Java。
 - 改动需保留上游署名（本项目基于 RW-HPS / CNKD 生态），并确认按 [`LICENSE`](LICENSE)（MIT）可分发。
 - 改完在 `HPSToCnkd` 目录 `gradlew build`，并附宿主服务端版本、验证结果与兼容性说明。
-
-> 注：[`SendSystemMessageInterceptor.java`](src/main/java/hpstocnkd/SendSystemMessageInterceptor.java) 是早期的定向实现，当前通用框架以 `GenericForwardingInterceptor` 为准；如确认无用可在单独 PR 中评估移除。
 
 ---
 
