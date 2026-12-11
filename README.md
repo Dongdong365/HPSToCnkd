@@ -15,7 +15,7 @@ RW-HPS → CNKD-NEXT 老插件兼容前置补丁（Java Agent）。
 - `HPSToCnkd-1.0.0.jar`
 - `hps-to-cnkd.json`
 
-（如果 Release 里没有，也可以在本仓库 `build/libs/` 目录拿 jar、仓库根目录拿 json。）
+（如果 Release 里没有 .json ，可以在本仓库根目录拿。）
 
 ### 第 2 步：放到服务端目录
 
@@ -38,6 +38,12 @@ java -javaagent:./HPSToCnkd-1.0.0.jar -jar server.jar
 ```
 
 只加了 `-javaagent:./HPSToCnkd-1.0.0.jar` 这一小段，别的别动。
+
+> 注意：Agent 权限较高，会优先执行。
+> 
+> 如果你无法确认安全性，**不要运行**。
+> 
+> 本补丁开源。如心存顾虑，可以前往下方编译章节自行编译。Releases 内的版本由 GitHub Actions 自动上传。
 
 ### 重启，看控制台
 
@@ -69,9 +75,13 @@ java -javaagent:./HPSToCnkd-1.0.0.jar -jar server.jar
 
 详细原理、配置格式、贡献方法见下文各章节。
 
+如果有看不懂的内容，可以发给 AI 帮忙解析。每个人习惯的表达方式各不相同。
+
+---
+
 ## 原理
 
-CNKD-NEXT 对部分服务端内部类的方法签名做了变更（例如 `sendSystemMessage` 从单参数变为双参数，且未加 `@JvmOverloads`）。老插件是 Java 编译的，直接调用单参数方法会在运行时抛 `NoSuchMethodError`，而很多老插件把异常吞掉了，表现为“玩家加入完全没反映”。
+CNKD-NEXT 对部分服务端内部类的方法签名做了变更（例如 `sendSystemMessage` 从单参数变为双参数）。老插件是 通过旧RW-HPS 编写的，直接调用单参数方法会在运行时抛 `NoSuchMethodError`，而很多老插件把异常吞掉了，表现为“部分功能完全没反映+无报错”。
 
 本 Agent 在 JVM 启动时通过 `-javaagent` 注入，在目标类加载时动态补上缺失的旧方法，并把调用转发到新端的等价方法。
 
@@ -112,20 +122,11 @@ HPSToCnkd/
 gradlew build
 ```
 
-或若没有 Gradle，可直接用 `javac` 编译（需 Java 11+）：
-
-```powershell
-javac -source 11 -target 11 -cp libs/byte-buddy-1.14.14.jar;libs/byte-buddy-agent-1.14.14.jar;libs/gson-2.10.1.jar -d build/classes src/main/java/hpstocnkd/*.java
-jar cfm build/libs/HPSToCnkd.jar META-INF/MANIFEST.MF -C build/classes hpstocnkd
-# 将 gson 打入 fat jar：
-jar uf build/libs/HPSToCnkd.jar -C libs com/google
-```
-
-编译产物：`build/libs/HPSToCnkd-1.0.0.jar`（fat jar，内嵌 gson）
+编译产物：`build/libs/HPSToCnkd-1.0.0.jar`
 
 ## 部署
 
-将编译好的 `build/libs/HPSToCnkd-1.0.0.jar` 和配置文件 `hps-to-cnkd.json` 放到 CNKD-NEXT 服务端同一目录（例如服务端根目录或 `libs/`）。
+将编译好的 `build/libs/HPSToCnkd-1.0.0.jar` 和配置文件 `hps-to-cnkd.json` 放到 CNKD-NEXT 服务端同一目录（推荐放在服务端根目录）。
 
 在服务器启动脚本的 `java` 命令中加入 `-javaagent` 参数，例如：
 
@@ -138,12 +139,6 @@ java -javaagent:./HPSToCnkd-1.0.0.jar -jar server.jar
 ```
 [HPSToCnkd] 已从 hps-to-cnkd.json 加载 3 条修复
 [HPSToCnkd] Agent 启动，已注册修复条目：3
-[HPSToCnkd] 正在修补 net.rwhps.server.net.core.server.AbstractNetConnectServer#sendSystemMessage[class java.lang.String] (default) -> sendSystemMessage[class java.lang.String, class net.rwhps.server.util.game.SystemMessageTextMode]
-[HPSToCnkd] 补丁已生效: net.rwhps.server.net.core.server.AbstractNetConnectServer
-[HPSToCnkd] 正在修补 net.rwhps.server.game.player.PlayerHess#sendSystemMessage[class java.lang.String] -> sendSystemMessage[class java.lang.String, class net.rwhps.server.util.game.SystemMessageTextMode]
-[HPSToCnkd] 补丁已生效: net.rwhps.server.game.player.PlayerHess
-[HPSToCnkd] 正在修补 net.rwhps.server.plugin.internal.headless.inject.net.GameVersionServer#sendSystemMessage[class java.lang.String] -> sendSystemMessage[class java.lang.String, class net.rwhps.server.util.game.SystemMessageTextMode]
-[HPSToCnkd] 补丁已生效: net.rwhps.server.plugin.internal.headless.inject.net.GameVersionServer
 [HPSToCnkd] Agent 安装完成，就绪。
 ```
 
@@ -151,7 +146,11 @@ java -javaagent:./HPSToCnkd-1.0.0.jar -jar server.jar
 
 ## 社区贡献：添加新修复
 
-这是一个**通用修复框架**。如果 CNKD-NEXT 后续版本又增加了其他方法签名不同步，社区开发者**只需编辑 `hps-to-cnkd.json` 追加新条目**，替换服务端上的 jar 和配置文件，重启服务器即可。**无需修改 Java 源码、无需重新编译整个项目。**
+本项目是一套**通用修复框架**。如果 CNKD-NEXT 后续版本出现新的方法签名不一致问题，社区开发者仅需编辑 `hps-to-cnkd.json` 追加条目，更新服务端的 Jar 包与配置文件，重启服务器即可生效。**无需修改 Java 源码，也不用重新编译整个项目。**
+
+我们希望以**通用补丁**的形式存在：腐竹只需要部署这一个补丁，就能完成适配，同时保持启动命令简洁干净。
+
+如果你有新的修改，欢迎提交 PR，把你的改动分享出来。**请使用PR功能，而不是巨多的Fork！**
 
 ### hps-to-cnkd.json 条目格式
 
@@ -189,8 +188,6 @@ java -javaagent:./HPSToCnkd-1.0.0.jar -jar server.jar
 - 配置文件 `hps-to-cnkd.json` 需与 jar 放在同一目录，Agent 启动时从当前工作目录加载。
 - 若配置文件缺失或解析失败，Agent 会回退到内置默认列表。
 
-## 许可证
-
-MIT License（见 [LICENSE](LICENSE)）。本项目基于 RW-HPS / CNKD 生态，贡献与分发时请保留上游署名。
+## 贡献
 
 参与贡献请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。
