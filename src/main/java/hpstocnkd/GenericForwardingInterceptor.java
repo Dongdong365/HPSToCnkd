@@ -18,21 +18,33 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class GenericForwardingInterceptor {
 
+    /**
+     * 条目表。键为 "类名#方法名/参数个数" —— 同一类上的同名重载若参数不同，
+     * 转发参数个数也不同（oldParamTypes 决定 defaultArgs 的填补方式），
+     * 故键里带上参数个数区分，避免互相覆盖。
+     */
     private static final Map<String, CompatEntry> ENTRIES = new ConcurrentHashMap<>();
 
     /** 由 AgentMain 在安装前注册所有修复条目。 */
     static void register(CompatEntry entry) {
-        ENTRIES.put(entry.targetClassName() + "#" + entry.oldMethodName(), entry);
+        // 注意：此处条目尚未 resolve()，oldParamTypes() 还是 null，
+        // 必须用声明里的参数个数（oldParamTypeNames.length）来建键。
+        ENTRIES.put(key(entry.targetClassName(), entry.oldMethodName(),
+                        entry.oldParamTypeNames().length), entry);
+    }
+
+    private static String key(String className, String methodName, int paramCount) {
+        return className + "#" + methodName + "/" + paramCount;
     }
 
     @RuntimeType
     public static Object forward(@This Object self,
                                  @Origin Method origin,
                                  @AllArguments Object[] allArgs) {
-        String key = origin.getDeclaringClass().getName() + "#" + origin.getName();
-        CompatEntry entry = ENTRIES.get(key);
+        CompatEntry entry = lookup(origin, allArgs.length);
+        String displayKey = origin.getDeclaringClass().getName() + "#" + origin.getName();
         if (entry == null) {
-            throw new IllegalStateException("HPSToCnkd: 未注册该兼容条目：" + key);
+            throw new IllegalStateException("HPSToCnkd: 未注册该兼容条目：" + displayKey);
         }
 
         // 用目标对象的 ClassLoader 懒加载条目所需的类型（Agent 类加载器看不到服务端类）
@@ -53,7 +65,23 @@ public class GenericForwardingInterceptor {
             Method target = self.getClass().getMethod(entry.newMethodName(), entry.newParamTypes());
             return target.invoke(self, combined);
         } catch (Exception e) {
-            throw new RuntimeException("HPSToCnkd: 转发失败：" + key, e);
+            throw new RuntimeException("HPSToCnkd: 转发失败：" + displayKey, e);
         }
+    }
+
+    /**
+     * 按 "类名#方法名/参数个数" 找条目。
+     *
+     * REPLACE 模式下 @Origin 的 declaringClass 可能与条目登记的类不同
+     * （重写的是继承而来的方法体），故先按声明类精确查，再按
+     * 方法名+参数个数回退查。
+     */
+    private static CompatEntry lookup(Method origin, int argCount) {
+        CompatEntry entry = ENTRIES.get(
+                key(origin.getDeclaringClass().getName(), origin.getName(), argCount));
+        if (entry != null) {
+            return entry;
+        }
+        return ENTRIES.get(key(origin.getDeclaringClass().getName(), origin.getName(), -1));
     }
 }

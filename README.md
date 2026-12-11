@@ -52,12 +52,14 @@ java -javaagent:./HPSToCnkd-1.0.0.jar -jar server.jar
 ```
 [HPSToCnkd] 已从 hps-to-cnkd.json 加载 3 条修复
 [HPSToCnkd] Agent 启动，已注册修复条目：3
+```
+在`无头服务器核心已就绪（耗时 95,081 ms）`之前显示
+```
 [HPSToCnkd] 正在修补 net.rwhps.server.net.core.server.AbstractNetConnectServer#sendSystemMessage[class java.lang.String] (default) -> ...
 [HPSToCnkd] 补丁已生效: net.rwhps.server.net.core.server.AbstractNetConnectServer
 [HPSToCnkd] 正在修补 net.rwhps.server.plugin.internal.headless.inject.net.GameVersionServer#sendSystemMessage[class java.lang.String] -> ...
 [HPSToCnkd] 补丁已生效: net.rwhps.server.plugin.internal.headless.inject.net.GameVersionServer
 ...
-[HPSToCnkd] Agent 安装完成，就绪。
 ```
 
 **判定成功的标志是每一段"正在修补"后紧跟一行"补丁已生效"。** 如果只看到"正在修补"却**没有**"补丁已生效"，或出现 `[HPSToCnkd] 补丁失败` / `[HPSToCnkd] 转发失败`，说明该条目没生效，老插件照样会 `NoSuchMethodError`——往下看排错表。
@@ -159,6 +161,7 @@ java -javaagent:./HPSToCnkd-1.0.0.jar -jar server.jar
 ```json
 {
   "targetClass": "net.rwhps.server.some.OtherClass",
+  "mode": "add",
   "oldMethod": "oldMethodName",
   "oldParamTypes": ["int", "java.lang.String"],
   "returnType": "boolean",
@@ -172,16 +175,19 @@ java -javaagent:./HPSToCnkd-1.0.0.jar -jar server.jar
 字段说明：
 
 1. `targetClass` — 要补丁的目标类全限定名
-2. `oldMethod` — 旧端已有、新端缺失的方法名
-3. `oldParamTypes` — 旧方法的参数类型名数组
-4. `returnType` — 旧方法的返回类型名（`"void"`、`"int"`、`"boolean"` 等，或全限定类名）
-5. `newMethod` — 新端等价方法的名称（同一类上）
-6. `newParamTypes` — 新方法的参数类型名数组（新签名 = 旧签名 **+ 尾部追加参数**；中间插参的情况通用转发无法表达，需改 Java 框架）
-7. `defaultArgs` — 针对**追加出来的**那部分参数逐个给默认值规范（个数 = `newParamTypes` 比 `oldParamTypes` 多的数量）：
+2. `mode`（可选）— 补丁模式，默认 `add`：
+   - `add` — 目标类**缺失**旧方法（老插件抛 `NoSuchMethodError`），补出旧方法并转发到新方法
+   - `replace` — 目标类**仍有**旧方法（老插件调得到），但其行为与老端不符（如把换行折叠掉了），重写其方法体转发到新方法
+3. `oldMethod` — 旧端已有、新端缺失的方法名
+4. `oldParamTypes` — 旧方法的参数类型名数组
+5. `returnType` — 旧方法的返回类型名（`"void"`、`"int"`、`"boolean"` 等，或全限定类名）
+6. `newMethod` — 新端等价方法的名称（同一类上）
+7. `newParamTypes` — 新方法的参数类型名数组（新签名 = 旧签名 **+ 尾部追加参数**；中间插参的情况通用转发无法表达，需改 Java 框架）
+8. `defaultArgs` — 针对**追加出来的**那部分参数逐个给默认值规范（个数 = `newParamTypes` 比 `oldParamTypes` 多的数量）：
    - `"类全限定名#字段名"`：取该类的静态字段值（现有条目实际使用 `SystemMessageTextMode#CONFIG_NOTICE`，保留换行排版，原因见 [docs/API-REFERENCE.md](docs/API-REFERENCE.md)）
    - `null`：传 `null`（仅引用类型参数可用；基本类型参数请用 `类#字段`）
    - 其他字符串：原样作为 `String` 字面量（仅追加参数是 String/Object 时可用）
-8. `note`（可选）— 修复说明，方便社区理解
+9. `note`（可选）— 修复说明，方便社区理解
 
 ## 注意
 

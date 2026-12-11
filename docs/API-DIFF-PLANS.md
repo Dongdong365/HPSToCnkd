@@ -20,7 +20,9 @@
 `fun f(a: X)` 改成 `fun f(a: X, b: Y = 默认)` 且**未加 `@JvmOverloads`** →
 Java 字节码层面单参方法消失 → 老插件（Java 编译，`INVOKEVIRTUAL/INVOKEINTERFACE f(X)`）抛 `NoSuchMethodError`。
 已知 3 例：`PlayerHess#sendSystemMessage`、接口 `AbstractNetConnectServer#sendSystemMessage`、`GameVersionServer#sendSystemMessage`。
-反例（**不要**加条目）：`CallManage#sendSystemMessage(String)` 新端保留了单参重载，无需补丁。
+另有一类**行为差异**（方法还在、但语义变了）：`CallManage#sendSystemMessage(String)` 新端保留了单参重载，
+但它内部走 `DEFAULT` 模式会把换行折叠掉，与老端原样透传的行为不符 —— 这类用 `mode: replace` 处理，
+详见 [API-REFERENCE.md](API-REFERENCE.md)。
 
 ## 方案 A：字节码级全量 diff（精度最高，推荐主力）
 
@@ -116,10 +118,11 @@ Java 字节码层面单参方法消失 → 老插件（Java 编译，`INVOKEVIRT
 3. `m >= n`；`m - n` 即追加参数个数 = 条目 `defaultArgs` 长度；
 4. 新端追加参数有"合理默认值"可表达：枚举常量/静态字段（`类#字段`）、`null`（仅引用类型）、`String`/`Object` 字面量（**基本类型追加参数若默认值不是 0/false 且无法用 `类#字段` 表达 → 该条不可用通用框架，标记"需改 Java"**）。
 - 若老端方法是 `vararg`（`[Ljava.lang.Object;` 描述符）而新端不是（或反之）→ 不配对，标记"需人工"。
-- 同名多重载（如 `CallManage` 的 4 个 `sendSystemMessage`）：按"注册键 = 类#旧方法名"规则，**每个类每个旧方法名只能出一条**，多签名冲突的标记"需人工"。
+- 同名多重载（如 `CallManage` 的 4 个 `sendSystemMessage`）：按"注册键 = 类#旧方法名#参数个数"规则，**每个类的每个旧方法签名只能出一条**，多签名冲突的标记"需人工"。
+- 新端**仍保留**旧签名的（方法不缺，只是行为不符预期）⇒ 标为 `mode: replace` 候选，不走"消失"的配对逻辑。
 
 ### §3 条目落地 7 项清单（照 `CONTRIBUTING.md` §2.7 执行）
-类名真实存在（新端核实，**禁止猜包路径**）/ 旧签名确实消失 / 新签名逐字一致 / 默认值语义等价 / 满足 §2 / 无注册键重复 / 不违反"新端仍保留旧方法则不加"。
+类名真实存在（新端核实，**禁止猜包路径**）/ 旧签名的存在情况已用 `javap` 确认并据此选 `mode` / 新签名逐字一致 / 默认值语义等价 / 满足 §2 / 无注册键重复 / 不违反"新端仍保留旧方法则必须用 replace"。
 
 ### §4 输出物规范
 - `api-diff-report.md`：一张总表 `老端签名 | 新端签名 | 调用种类(V/IF) | 插件是否调用 | 建议(加条目/不加/需人工) | 理由`；

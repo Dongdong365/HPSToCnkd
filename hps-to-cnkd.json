@@ -31,6 +31,27 @@
       "newParamTypes": ["java.lang.String", "net.rwhps.server.util.game.SystemMessageTextMode"],
       "defaultArgs": ["net.rwhps.server.util.game.SystemMessageTextMode#CONFIG_NOTICE"],
       "note": "GameVersionServer 在 CNKD-NEXT 中仅保留双参数版本，老插件通过该类发系统消息会 NoSuchMethodError。默认模式填 CONFIG_NOTICE（保留换行排版）"
+    },
+    {
+      "targetClass": "net.rwhps.server.game.player.unofficial.Cherry",
+      "oldMethod": "sendSystemMessage",
+      "oldParamTypes": ["java.lang.String"],
+      "returnType": "void",
+      "newMethod": "sendSystemMessage",
+      "newParamTypes": ["java.lang.String", "net.rwhps.server.util.game.SystemMessageTextMode"],
+      "defaultArgs": ["net.rwhps.server.util.game.SystemMessageTextMode#CONFIG_NOTICE"],
+      "note": "Cherry 继承 PlayerHess 并 override 双参 sendSystemMessage，虽可沿继承链找到 PlayerHess 补丁，但显式注册可避免跨 ClassLoader 查找歧义。老插件若以 Cherry 静态类型调单参数 sendSystemMessage，无此条目会 NoSuchMethodError。"
+    },
+    {
+      "targetClass": "net.rwhps.server.game.manage.CallManage",
+      "mode": "replace",
+      "oldMethod": "sendSystemMessage",
+      "oldParamTypes": ["java.lang.String"],
+      "returnType": "void",
+      "newMethod": "sendSystemMessage",
+      "newParamTypes": ["java.lang.String", "net.rwhps.server.util.game.SystemMessageTextMode"],
+      "defaultArgs": ["net.rwhps.server.util.game.SystemMessageTextMode#CONFIG_NOTICE"],
+      "note": "replace 模式：CallManage.sendSystemMessage(String) 在 CNKD-NEXT 中仍然存在（老插件调得到，不缺方法），但它内部走 DEFAULT 模式，把多行文案里的换行符折叠成空格。重写该方法体，转发到双参版本并用 CONFIG_NOTICE 保留换行。老插件的整房广播（amazinglobby 的 interval/timed/hourly/start）走的就是这条路"
     }
   ]
 }

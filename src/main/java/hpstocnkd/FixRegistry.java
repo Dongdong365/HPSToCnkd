@@ -73,7 +73,12 @@ public class FixRegistry {
                         defaultArgs[i] = da.get(i).isJsonNull() ? null : da.get(i).getAsString();
                     }
                 }
-                list.add(new CompatEntry(targetClass, oldMethod, oldParamTypes, returnType, newMethod, newParamTypes, defaultArgs));
+                // mode 缺省为 ADD（补出缺失的旧方法）；REPLACE 用于重写目标类里仍然存在的旧方法。
+                CompatEntry.Mode mode = CompatEntry.Mode.ADD;
+                if (o.has("mode") && !o.get("mode").isJsonNull()) {
+                    mode = CompatEntry.Mode.valueOf(o.get("mode").getAsString().trim().toUpperCase());
+                }
+                list.add(new CompatEntry(targetClass, oldMethod, oldParamTypes, returnType, newMethod, newParamTypes, defaultArgs, mode));
             }
             return list;
         } catch (Exception e) {

@@ -1,0 +1,15 @@
+# ---- API 差异比对工具的中间产物 ----
+tools/apidiff/out/
+tools/apidiff/smoke/build/
+tools/apidiff/smoke/gen/
+tools/apidiff/probe-build/
+tools/apidiff/fieldprobe/
+tools/apidiff/cherry-probe/
+
+# 运行时探针需要的服务端 jar 与游戏类 jar（体积大，按需本地放置）
+tools/apidiff/realtest/*.jar
+tools/apidiff/realtest/data/
+
+# ---- 构建产物 ----
+build/
+.gradle/

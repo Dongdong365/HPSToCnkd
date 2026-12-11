@@ -9,7 +9,8 @@ HPSToCnkd 是一个**通用的方法签名兼容前置补丁（Java Agent）**�
 | 我想…… | 要做的 | 是否改 Java |
 | --- | --- | --- |
 | 查已确认的 API 差异（两端签名对照） | 看 [docs/API-REFERENCE.md](docs/API-REFERENCE.md) | 否 |
-| 修一个新出现的方法签名不同步 | 编辑 `hps-to-cnkd.json` 追加条目，并在 [docs/API-REFERENCE.md](docs/API-REFERENCE.md) 登记 | 否 |
+| 修一个新出现的方法**缺失**（老插件抛 `NoSuchMethodError`） | 编辑 `hps-to-cnkd.json` 追加条目（默认 `mode: add`），并在 [docs/API-REFERENCE.md](docs/API-REFERENCE.md) 登记 | 否 |
+| 修一个新出现的**行为差异**（方法还在，但语义与老端不符） | 编辑 `hps-to-cnkd.json` 追加条目并写 `"mode": "replace"`，同样在 API-REFERENCE 登记 | 否 |
 | 我是 AI / 自动化代理，替用户加条目 | 先读下文"三、AI 贡献指南"，逐条过完检查清单再动手 | 否 |
 | 修配置解析 / 拦截器逻辑本身的 bug | 改 `src/main/java/hpstocnkd/` 下对应类并重新打包 | 是 |
 | 给框架加新能力（新的转发语义等） | 改 Java 并附说明 | 是 |
@@ -85,9 +86,11 @@ HPSToCnkd 是一个**通用的方法签名兼容前置补丁（Java Agent）**�
 
 ### 2.1 解析器实际读取的字段（其余一律被忽略）
 
-`FixRegistry.loadFromConfigFile` 用 Gson 解析，**每条 entry 只读取**：`targetClass`、`oldMethod`、`oldParamTypes`、`returnType`、`newMethod`、`newParamTypes`、`defaultArgs`。顶层的 `version` / `description` 和各字段 `note` 只是文档，不参与逻辑。**不要**引入 `platform`、`kd` 之类的自造字段——解析器静默忽略它们，但会误导后来者以为有语义。
+`FixRegistry.loadFromConfigFile` 用 Gson 解析，**每条 entry 只读取**：`targetClass`、`mode`、`oldMethod`、`oldParamTypes`、`returnType`、`newMethod`、`newParamTypes`、`defaultArgs`。顶层的 `version` / `description` 和各字段 `note` 只是文档，不参与逻辑。**不要**引入 `platform`、`kd` 之类的自造字段——解析器静默忽略它们，但会误导后来者以为有语义。
 
 缺失必填字段（如漏写 `newParamTypes`）会让配置解析抛异常，Agent 启动即失败（fail fast，控制台可见异常），请修正 JSON 后重启。
+
+`mode` 缺省为 `add`；取值 `replace` 时表示"目标类仍有旧方法，但行为与老端不符"，Agent 会重写其方法体而非补出新方法。
 
 ### 2.2 类型名规则（`CompatEntry.resolveType` 的实际行为）
 
@@ -125,31 +128,42 @@ newMethod(a1..aN, d1..dk)      // k = len(newParamTypes) - len(oldParamTypes)
 
 ### 2.5 注册键冲突（框架的已知边界）
 
-拦截器条目键 = `targetClass + "#" + oldMethod`（**不含参数表**）。同一类上同名的**多个重载**（同一 `oldMethod` 不同 `oldParamTypes`）只能有一个条目生效，另一个会被覆盖。若一个类有两个以上同名旧方法需要同步，属"通用转发语义不够用"，走改 Java 路径。
+拦截器条目键 = `targetClass + "#" + oldMethod + "/" + 参数个数`（**含参数个数**）。
+同一类上同名的多个重载（同一 `oldMethod` 不同 `oldParamTypes`）只要**参数个数不同**即可各自成条；
+但**参数个数相同**的（仅类型不同）仍会互相覆盖，此时属"通用转发语义不够用"，走改 Java 路径。
 
 ### 2.6 接口 vs 具体类：按老插件的调用方式决定加哪条
 
 - 老插件**经接口静态类型**调用（`AbstractNetConnectServer con = player.getCon(); con.sendSystemMessage(...)`，字节码是 `INVOKEINTERFACE`）⇒ 在**接口**上加条目（AgentMain 对接口生成带方法体的 `default` 方法，全实现类共享）。
 - 老插件**经具体类静态类型**调用（字节码 `INVOKEVIRTUAL`）⇒ 在**具体类**上加条目。
-- 两条路径都可能出现（`amazinglobby` 就是两条都走）⇒ **两条都加**（现状 3 条目即如此：接口 + 实现类 + 薄封装类）。判断方法：看老插件源码里那个调用点的**声明类型**，再反汇编字节码确认 `INVOKE*` 种类。
+- 两条路径都可能出现（`amazinglobby` 就是两条都走）⇒ **两条都加**（现状：接口 + 实现类 + 薄封装类 + `CallManage` 广播类）。
+  判断方法：看老插件源码里那个调用点的**声明类型**，再反汇编字节码确认 `INVOKE*` 种类。
+- 注意区分**调用路径**：`player.getCon().sendSystemMessage(...)`（单玩家）走 `AbstractNetConnectServer`/`PlayerHess`；
+  `room.getCall().sendSystemMessage(...)`（整房广播）走 `CallManage`。两者是不同的类，需分别覆盖。
 
 ### 2.7 写条目前的核实清单（逐项打勾）
 
-- [ ] `oldMethod` 单参（或少参）签名在 CNKD-NEXT 端**确实已不存在**（查新端源码；若新端其实保留了旧重载，条目会因方法重复声明而 transform 失败）。
+- [ ] 先用 `javap` 看新端到底有没有这个签名，据此选模式：
+      - **新端已无此签名**（老插件抛 `NoSuchMethodError`）⇒ `mode: add`（默认）。
+      - **新端仍保留此签名**但行为与老端不符 ⇒ `mode: replace`（重写方法体）。
+      `mode: add` 用在"新端仍存在"的目标上会因方法重复声明而 transform 失败。
+- [ ] `oldMethod` 单参（或少参）签名在 CNKD-NEXT 端的存在情况已用 `javap` 确认（不靠源码推测）。
 - [ ] `newMethod` + `newParamTypes` 与新端源码逐字一致（参数个数、顺序、全限定名）。
 - [ ] 每个类名在新端真实存在（包路径以新端源码/部署 jar 为准，**不推测**）。
 - [ ] 追加参数语义：默认值填 `DEFAULT`/`null`/`0` 是否等价于旧行为（旧端无该参数时的行为）。
+      多行文案场景注意 `DEFAULT` 会折叠换行，应填 `CONFIG_NOTICE`（见 [docs/API-REFERENCE.md](docs/API-REFERENCE.md)）。
 - [ ] 不违反 2.3 的 1–4 条。
 - [ ] 同 `targetClass#oldMethod` 无重复条目。
 
 ### 2.8 验证协议（改完 json 必做，不要只改不测）
 
 1. **JSON 语法**：`python -m json.tool hps-to-cnkd.json`（或等价手段）确认合法、UTF-8。
-2. **本地冒烟测试**（不依赖真实服务端）：
-   - 写一份"模拟新端"：与条目里相同包路径/类名/方法名的最小类（新签名）；
-   - 写一份"模拟老插件"：按旧 API 编译，调旧签名；
-   - 不带 `-javaagent` 跑一遍，**应当**复现 `NoSuchMethodError`（证明测试本身有效）；
-   - 带 `build/libs/HPSToCnkd-1.0.0.jar` 再跑，应当成功且走新端方法。
+2. **本地冒烟测试**（不依赖真实服务端）：`python -I tools/apidiff/smoke_smoke.py`
+   - 脚本自动生成"模拟新端"（新签名）与"模拟老插件"（按旧 API 编译）；
+   - 不带 `-javaagent` 跑一遍：`add` 条目应当复现 `NoSuchMethodError`（证明测试本身有效），
+     `replace` 条目应当成功但落到服务端原始实现（证明方法确实存在、只是行为不符）；
+   - 带 `build/libs/HPSToCnkd-1.0.0.jar` 再跑：应当全部成功且转发到新方法（`add` 与 `replace` 都应带上期望的 mode）。
+   - `replace` 模式的用例需在 `tools/apidiff/smoke/gen_smoke.py` 里补上模拟类与断言。
 3. **真实服务端**：启动日志中每个目标类都应出现 `[HPSToCnkd] 补丁已生效: <类名>`；出现 `补丁失败`/`转发失败` 即条目与新端不匹配，按异常修正。
 4. 功能回归：老插件的实际功能（进服欢迎词等）恢复。
 
@@ -159,7 +173,7 @@ newMethod(a1..aN, d1..dk)      // k = len(newParamTypes) - len(oldParamTypes)
 - ❌ 用 `defaultArgs` 表达"中间插参"（2.3-1）。
 - ❌ 给基本/枚举类型追加参数写字符串字面量（2.4）。
 - ❌ 同一 `类#旧方法` 多条目（2.5）。
-- ❌ 给新端**仍存在**的旧方法加条目（方法重复声明 → transform 失败）。
+- ❌ 用 `mode: add` 给新端**仍存在**的旧方法加条目（方法重复声明 → transform 失败）；这类场景改用 `mode: replace`。
 - ❌ 引入解析器不认识的自造字段来承载语义（2.1）。
 - ❌ 条目无法用通用转发表达时硬凑 `defaultArgs` —— 按"贡献路径速查"走改 Java 路径。
 
@@ -169,9 +183,9 @@ newMethod(a1..aN, d1..dk)      // k = len(newParamTypes) - len(oldParamTypes)
 
 框架核心：
 
-- [`AgentMain.java`](src/main/java/hpstocnkd/AgentMain.java) — Agent 入口，按 `FixRegistry.FIXES` 安装字节码补丁。
+- [`AgentMain.java`](src/main/java/hpstocnkd/AgentMain.java) — Agent 入口，按 `FixRegistry.FIXES` 安装字节码补丁（`add` 补方法 / `replace` 重写方法体）。
 - [`FixRegistry.java`](src/main/java/hpstocnkd/FixRegistry.java) — 从 `hps-to-cnkd.json` 加载条目；缺失/解析失败时启动失败（fail fast）。
-- [`CompatEntry.java`](src/main/java/hpstocnkd/CompatEntry.java) — 单条修复记录（类型懒加载）。
+- [`CompatEntry.java`](src/main/java/hpstocnkd/CompatEntry.java) — 单条修复记录（类型懒加载 + `mode`）。
 - [`GenericForwardingInterceptor.java`](src/main/java/hpstocnkd/GenericForwardingInterceptor.java) — 所有条目复用的通用转发拦截器。
 
 原则：

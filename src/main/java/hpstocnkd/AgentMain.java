@@ -71,6 +71,22 @@ public class AgentMain {
                             + "#" + entry.oldMethodName() + Arrays.toString(entry.oldParamTypes())
                             + (typeDescription.isInterface() ? " (default)" : "")
                             + " -> " + entry.newMethodName() + Arrays.toString(entry.newParamTypes()));
+
+                    if (entry.mode() == CompatEntry.Mode.REPLACE) {
+                        // REPLACE: 旧方法在目标类里仍然存在（老插件调得到，不缺方法），
+                        // 但行为不对（如 CallManage.sendSystemMessage(String) 把换行折叠掉了）。
+                        // 这里重写该方法的方法体，转发到新方法并补齐默认参数。
+                        // Kotlin 的 final 方法在字节码层面并非 ACC_FINAL 语义上的不可重写，
+                        // ByteBuddy 可直接改写其方法体。
+                        System.out.println("[HPSToCnkd]   (重定向已有方法体: " + entry.oldMethodName() + ")");
+                        // 按参数**类型**精确匹配，避免误伤目标类上参数个数相同的其它重载
+                        // （如 CallManage 同时有 sendSystemMessage(String) 与 (String, Object...)）。
+                        return builder.method(
+                                ElementMatchers.named(entry.oldMethodName())
+                                        .and(ElementMatchers.takesArguments(oldParams))
+                        ).intercept(MethodDelegation.to(GenericForwardingInterceptor.class));
+                    }
+
                     return builder.defineMethod(
                             entry.oldMethodName(),
                             returnType,

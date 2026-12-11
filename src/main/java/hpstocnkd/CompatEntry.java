@@ -26,6 +26,19 @@ public class CompatEntry {
      *  - 其他：按字符串字面量处理 */
     private final String[] defaultArgSpecs;
 
+    /**
+     * 补丁模式：
+     *  - {@link Mode#ADD}（默认）：目标类<b>缺失</b>旧方法，用 defineMethod 补出并转发到新方法。
+     *  - {@link Mode#REPLACE}：目标类<b>仍有</b>旧方法（老插件能正常调用，不缺方法），
+     *    但旧方法的行为不符合预期（如把换行折叠掉了），需要重写其方法体转发到新方法。
+     */
+    private final Mode mode;
+
+    public enum Mode {
+        ADD,
+        REPLACE
+    }
+
     // ---- 懒加载缓存 ----
     private volatile Class<?>[] oldParamTypes;
     private volatile Class<?> returnType;
@@ -37,6 +50,14 @@ public class CompatEntry {
                        String[] oldParamTypeNames, String returnTypeName,
                        String newMethodName, String[] newParamTypeNames,
                        String[] defaultArgSpecs) {
+        this(targetClassName, oldMethodName, oldParamTypeNames, returnTypeName,
+             newMethodName, newParamTypeNames, defaultArgSpecs, Mode.ADD);
+    }
+
+    public CompatEntry(String targetClassName, String oldMethodName,
+                       String[] oldParamTypeNames, String returnTypeName,
+                       String newMethodName, String[] newParamTypeNames,
+                       String[] defaultArgSpecs, Mode mode) {
         this.targetClassName = targetClassName;
         this.oldMethodName = oldMethodName;
         this.oldParamTypeNames = oldParamTypeNames;
@@ -44,6 +65,7 @@ public class CompatEntry {
         this.newMethodName = newMethodName;
         this.newParamTypeNames = newParamTypeNames;
         this.defaultArgSpecs = defaultArgSpecs;
+        this.mode = mode;
     }
 
     public String targetClassName() { return targetClassName; }
@@ -53,6 +75,7 @@ public class CompatEntry {
     public String newMethodName() { return newMethodName; }
     public String[] newParamTypeNames() { return newParamTypeNames; }
     public String[] defaultArgSpecs() { return defaultArgSpecs; }
+    public Mode mode() { return mode; }
 
     /** 使用给定的 ClassLoader 懒加载并缓存所有类型与参数值。 */
     public void resolve(ClassLoader cl) {
